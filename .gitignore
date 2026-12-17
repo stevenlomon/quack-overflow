@@ -1,0 +1,10 @@
+# Secrets
+.env
+.env.local
+
+# Shopify CLI cache
+.shopify/
+
+# Dependencies and Next.js build output
+node_modules/
+.next/
