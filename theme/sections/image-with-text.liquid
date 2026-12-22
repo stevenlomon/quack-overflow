@@ -71,7 +71,11 @@
                     class="image-with-text__heading inline-richtext {{ block.settings.heading_size }}"
                     {{ block.shopify_attributes }}
                   >
-                    {{ block.settings.heading }}
+                    {%- comment -%}
+                      The heading setting is inline rich text, so Shopify rejects a <br> tag.
+                      A newline in the template JSON becomes a line break here instead.
+                    {%- endcomment -%}
+                    {{ block.settings.heading | newline_to_br }}
                   </h2>
                 {%- when 'caption' -%}
                   <p

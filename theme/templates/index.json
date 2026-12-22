@@ -6,7 +6,7 @@
         "heading": {
           "type": "heading",
           "settings": {
-            "heading": "Explain the bug. The duck is listening.",
+            "heading": "Explain the bug.\nThe duck is listening.",
             "heading_size": "h1"
           }
         },

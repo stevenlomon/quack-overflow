@@ -3808,6 +3808,47 @@ blockquote {
   max-width: 70ch;
 }
 
+/* The homepage heading is 44px. Dawn's half-width column and 7rem side
+   padding leave "The duck is listening." a few pixels short of one line.
+   These selectors are specific enough to override the grid and the
+   image-with-text stylesheet, which loads after this file. */
+@media screen and (min-width: 750px) {
+  .image-with-text .grid .image-with-text__media-item {
+    width: 44%;
+    max-width: 44%;
+    flex-grow: 0;
+  }
+
+  .image-with-text .grid .image-with-text__text-item {
+    width: 56%;
+    max-width: 56%;
+  }
+}
+
+@media screen and (min-width: 750px) and (max-width: 989px) {
+  .image-with-text .grid .image-with-text__media-item {
+    width: 34%;
+    max-width: 34%;
+  }
+
+  .image-with-text .grid .image-with-text__text-item {
+    width: 66%;
+    max-width: 66%;
+  }
+
+  .image-with-text .image-with-text__content {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+@media screen and (min-width: 990px) {
+  .image-with-text .image-with-text__content {
+    padding-left: 5.6rem;
+    padding-right: 5.6rem;
+  }
+}
+
 .price--on-sale .price-item--sale,
 .price--on-sale .price-item--last {
   color: var(--color-bill-orange);
