@@ -185,3 +185,40 @@ async function shopifyGraphQL<T>(query: string): Promise<T> {
 
   return payload.data;
 }
+
+// Det här är den funktion vi faktiskt kommer exportera ut ur denna module och använda för att få de produkter som är low in stock
+export async function getLowStockVariants(): Promise<LowStockVariant[]> {
+  // 60 är nog för att få alla våra 52 varianter med marginal
+  const data = await shopifyGraphQL<VariantsQuery>(`{
+    productVariants(first: 60) {
+      nodes {
+        title
+        sku
+        price
+        inventoryQuantity
+        product {
+          title
+        }
+      }
+    }
+  }`);
+
+  return data.productVariants.nodes
+  // Filtrera ut allt som har mer än 5 i lager
+    .filter(
+      (variant) =>
+        typeof variant.inventoryQuantity === "number" &&
+        variant.inventoryQuantity <= LOW_STOCK_THRESHOLD,
+    )
+    // Mappa Shopifys data shape till vår data shape
+    .map((variant) => ({
+      productTitle: variant.product.title,
+      variantTitle:
+        variant.title === "Default Title" ? "Standard" : variant.title,
+      sku: variant.sku ?? "",
+      price: variant.price,
+      quantity: variant.inventoryQuantity ?? 0,
+    }))
+    // Sortera i stigande ordning efter hur många som finns i lager
+    .sort((variantA, variantB) => variantA.quantity - variantB.quantity);
+}
