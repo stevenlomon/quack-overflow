@@ -139,3 +139,49 @@ async function getAccessToken(): Promise<string> {
 
   return tokenCache.accessToken;
 }
+
+// En dedikerad helper function för att köra GraphQL query genom Shopify GraphQL Admin API
+// T är en TypeScript generic! Koden som kallar på och använder funktionen väljer hur formen blir:
+// Om vi kör shopifyGraphQL<VariantsQuery>() -> T blir på formen VariantsQuery
+async function shopifyGraphQL<T>(query: string): Promise<T> {
+  const shop = requiredEnv("SHOPIFY_STORE_DOMAIN");
+  const response = await fetch(
+    `https://${shop}/admin/api/${API_VERSION}/graphql.json`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Access-Token": await getAccessToken(),
+      },
+      body: JSON.stringify({ query }),
+      cache: "no-store", // Åter igen, vi vill inte använda fetch cache från Next server cache utan att varje fetch körs fräsch
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Shopify GraphQL request failed: ${response.status}`);
+  }
+
+  const payload = (await response.json()) as GraphQLResponse<T>;
+  const throttled = payload.errors?.some(
+    (error) => error.extensions?.code === "THROTTLED",
+  );
+  const available = payload.extensions?.cost?.throttleStatus?.currentlyAvailable;
+  const requested = payload.extensions?.cost?.requestedQueryCost;
+
+  // Om Shopify redan har nekat vår request *eller* om det vi har kvar inte räcker cost mässigt för att köra samma query igen
+  if (throttled || (typeof available === "number" && typeof requested === "number" && available < requested)) {
+    throw new ShopifyThrottleError();
+  }
+
+  // Om vi får ett annat error än rate-limit
+  if (payload.errors?.length) {
+    throw new Error(payload.errors.map((error) => error.message).join(" "));
+  }
+
+  if (!payload.data) {
+    throw new Error("Shopify GraphQL response had no data.");
+  }
+
+  return payload.data;
+}
