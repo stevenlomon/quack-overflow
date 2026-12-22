@@ -88,3 +88,54 @@ export class ShopifyThrottleError extends Error {
     this.name = "ShopifyThrottleError";
   }
 }
+
+let tokenCache: TokenCache | null = null;
+
+// Helper function för att hämta env variabler
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing ${name}`);
+  }
+  return value;
+}
+
+async function getAccessToken(): Promise<string> {
+  // Om vi redan har en Admin token cache:ad som har mer än en minut kvar innan expiration, return early och använd den istället!
+  if (tokenCache && Date.now() < tokenCache.expiresAt - 60_000) {
+    return tokenCache.accessToken;
+  }
+
+  const shop = requiredEnv("SHOPIFY_STORE_DOMAIN");
+  const response = await fetch(`https://${shop}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: requiredEnv("SHOPIFY_CLIENT_ID"),
+      client_secret: requiredEnv("SHOPIFY_CLIENT_SECRET"),
+    }),
+    cache: "no-store", // Detta har ingenting med vår variabel TokenCache att göra! Detta stänger av fetch cache och ser till att en ny fräsch fetch körs varje gång vi når den raden i koden
+  });
+
+  if (!response.ok) {
+    throw new Error(`Shopify token request failed: ${response.status}`);
+  }
+
+  const payload = (await response.json()) as {
+    access_token?: string;
+    expires_in?: number;
+  };
+
+  if (!payload.access_token || !payload.expires_in) {
+    throw new Error("Shopify token response was incomplete.");
+  }
+
+  // Vi sparar expiresAt i objektet på formen TokenCache men Promise:t som returneras innehåller endast accessToken strängen
+  tokenCache = {
+    accessToken: payload.access_token,
+    expiresAt: Date.now() + payload.expires_in * 1000,
+  };
+
+  return tokenCache.accessToken;
+}
